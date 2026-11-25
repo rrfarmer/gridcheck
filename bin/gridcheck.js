@@ -49,6 +49,7 @@ const path = require("node:path");
 
 const { formatClock, formatGrid } = require("../core/format");
 const gridFilter = require("../core/gridFilter");
+const treeState = require("../core/treeState");
 const { formatInspect } = require("../core/inspect");
 const { collectIDs, createReorderBuffer, formatTimelineEvent, mentionsAny, parseLogLine } = require("../core/timeline");
 const { busyPorts, marketConfig, portsForTree, nativeClientPorts, serverEnvironment, usableListeners } = require("../core/ports");
@@ -95,7 +96,7 @@ const MARKET_CONFIG_PATH = path.join(E2E_DIR, "market-server.toml");
 const MARKET_OUT_PATH = path.join(E2E_DIR, "market.out.log");
 const MARKET_BUILD_PATH = path.join(E2E_DIR, "market.build.log");
 const LISTENERS = usableListeners(REGISTRY.listeners);
-const TREE_PORTS = nativeClientPorts(portsForTree(REPO_ROOT, process.env, LISTENERS), CONFIG.nativeClient);
+const TREE_PORTS = nativeClientPorts(portsForTree(REPO_ROOT, process.env, LISTENERS), CONFIG.nativeClient, CONFIG.nativeClientChatHost);
 const MODE = CONFIG.mode;
 const MANAGED = MODE === "managed";
 const AUTO = MODE === "auto";
@@ -204,7 +205,7 @@ function pidAlive(pid) {
 
 function readHandshake() {
   const handshake = readJSON(BRIDGE_HANDSHAKE_PATH);
-  return handshake && handshake.port && handshake.token && pidAlive(handshake.pid) ? handshake : null;
+  return handshake && handshake.port && handshake.token && treeState.handshakeAlive(handshake) ? handshake : null;
 }
 
 // The running server's log as its handshake reports it, else the config's.
@@ -558,13 +559,17 @@ function clientExe(flags) {
   return found.exe;
 }
 
+// --any-build on the command line covers every op the command sends, the ones it
+// makes on its own (screenshot's area, the diff's ballpark) as well as its own.
+let anyBuildCommand = false;
+
 async function clientCommand(op, args, flags) {
   const handshake = requireHandshake();
   const seconds = flags.timeout === undefined ? 15 : Number(flags.timeout);
   if (!(seconds >= 1 && seconds <= 300)) throw new CliError("--timeout takes seconds from 1 through 300");
   const { status, json } = await requestJSON(`http://${handshake.host}:${handshake.port}/client/command`, {
     method: "POST",
-    body: { op, args: flags["any-build"] ? { ...args, anyBuild: true } : args, user: flags.user ? String(flags.user) : undefined,
+    body: { op, args: flags["any-build"] || anyBuildCommand ? { ...args, anyBuild: true } : args, user: flags.user ? String(flags.user) : undefined,
       timeoutMs: seconds * 1000 },
     headers: { authorization: `Bearer ${handshake.token}` },
     timeoutMs: (seconds + 10) * 1000,
@@ -895,7 +900,7 @@ async function cmdClient(positionals, flags) {
     `compare-images, compare-frames, ballpark, diff, events, find, click, menu, type, key, cmd, pointer or act; got ${sub === undefined ? "nothing" : JSON.stringify(sub)}`);
 }
 
-// The agent names the build its client calls were checked against (bridge/client/agent.py CHECKED_BUILD).
+// The agent names the build its client calls were checked against (bridge/client/agent.py CHECKED_BUILDS: the client's own when it is one of them).
 function buildWarning(agent) {
   if (!agent.checkedBuild || !agent.build || agent.build === agent.checkedBuild) return null;
   return `build ${agent.build} isn't the ${agent.checkedBuild} the agent was checked against: only ping, eval and events run; ` +
@@ -1288,6 +1293,15 @@ function headlessAccounts() {
 // A launched client leaves the AIR tutorial unless --tutorial: in it, the client asks
 // "Skip NPE?" before any action off the tutorial's path, and an answer of Yes there
 // skips it anyway. The AIR plugin's scenarios pass tutorial: true.
+async function closeSplash(username) {
+  try {
+    const state = (await clientCommand("eval", { code: clientTools.CLOSE_SPLASH_PYTHON }, { user: username, timeout: 30 })).value.json;
+    if (state === "closed") console.log("  closed the new-feature splash");
+  } catch (error) {
+    console.log(`  could not close the new-feature splash: ${error.message}`);
+  }
+}
+
 async function leaveTutorial(username, flags) {
   if (flags.tutorial === true) return;
   let state;
@@ -1317,6 +1331,7 @@ async function clientLaunch(handshake, flags) {
     console.log(`the ${username} client is already in game as character ${running.characterID}, pid ${running.pid || "?"}; ` +
       `using it (\`gridcheck client stop${flags.user ? ` --user ${username}` : ""}\` first for a new one)`);
     await leaveTutorial(username, flags);
+    await closeSplash(username);
     if (running.pid && !clientRecord.readLaunched(E2E_DIR)[username]) {
       clientRecord.recordLaunched(E2E_DIR, username, { pid: running.pid, characterID: running.characterID, accountID: running.accountID, flags });
     }
@@ -1408,6 +1423,7 @@ async function clientLaunch(handshake, flags) {
       console.log(`in game as character ${characterID} after ${seconds} s` +
         `${where ? `, ${where.docked ? `docked at ${where.docked}` : "in space"} in ${where.solarSystemID}` : ""}`);
       await leaveTutorial(username, flags);
+      await closeSplash(username);
       // So `client stop`, `down` and `restart --client` find it once the bridge is gone.
       clientRecord.recordLaunched(E2E_DIR, username, { pid: agent.pid || null, characterID, accountID, launchedAtMs: startedAtMs, flags });
       return { username, accountID, characterID, pid: agent.pid || null, build: agent.build || null, seconds };
@@ -3238,10 +3254,17 @@ async function cmdUp(flags) {
 
   requireWorldIdle();
   const ports = TREE_PORTS;
-  const busy = await busyPorts(ports, LISTENERS);
+  // With the market daemon off, a market on its ports is one the user runs for this tree (the
+  // server's EVEJS_MARKET_DAEMON_PORT points there), not a conflict.
+  const externalMarket = flags["no-market"] || !CONFIG.market.enabled;
+  const busyAll = await busyPorts(ports, LISTENERS);
+  const busy = busyAll.filter((row) => !(externalMarket && (row.name === "marketHttp" || row.name === "marketRpc")));
+  if (busy.length !== busyAll.length) {
+    console.log(`note: the market daemon is off and a market answers on :${ports.marketRpc}; the server uses that one`);
+  }
   if (busy.length) {
     throw new CliError(
-      `port(s) in use: ${busy.map((row) => `${row.name} :${row.port}`).join(", ")}. ` +
+      `port(s) in use: ${busy.map((row) => `${row.name} ${row.host}:${row.port}`).join(", ")}. ` +
       `Another process holds this tree's block (slot ${ports.slot}); stop it, or run up with ` +
       "GRIDCHECK_PORT_SLOT=<0-799> to choose another block.",
     );
@@ -3918,6 +3941,7 @@ async function cmdDoctor(flags) {
     try {
       report = await callBridge(handshake, "GET", `/capabilities${query}`);
       report.source = `the running server, pid ${handshake.pid}`;
+      report.client = capabilities.clientOnThisMachine(report.client, { treeRoot: REPO_ROOT });
     } catch (error) {
       console.log(`the running server doesn't answer /capabilities (${error.message}); checking the files instead`);
     }
@@ -4234,6 +4258,7 @@ function commandHelpText(command, sub) {
 
 async function main(argv) {
   const { command, positionals, flags } = parseArgs(argv);
+  anyBuildCommand = Boolean(flags["any-build"]);
   if (flags.help && command !== "help") {
     console.log(commandHelpText(command, positionals[0]));
     return;

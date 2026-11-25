@@ -73,7 +73,7 @@ function clientEnvironment({ env = process.env, resfiles, gatewayPort }) {
 function prepareClientLaunch({ treeRoot, exe, resfiles, ports, dataRoot, logFile = null, env = process.env,
   platform = process.platform, run = spawnSync, readText = (file) => fs.readFileSync(file, "utf8") }) {
   if (platform !== "win32") throw new Error("native client launch requires Windows and the tree's Play.bat preflight");
-  if (!ports || ports.xmpp !== 5222 || ports.cdn !== 443) {
+  if (!ports || ports.xmpp !== 5222 || (ports.cdn !== 443 && !ports.xmppHost)) {
     throw new Error("native client requires XMPP :5222 and shared HTTPS :443; set nativeClient: true in gridcheck.config.json and restart the managed server. Do not dismiss the chat popup");
   }
   const play = path.join(treeRoot, "Play.bat");
@@ -150,6 +150,22 @@ const SKIP_TUTORIAL_PYTHON = [
   "        if state != 1: break",
   "        blue.pyos.synchro.SleepWallclock(250)",
   "    result = 'pending' if state == 1 else 'skipped'",
+].join("\n");
+
+// The new-feature splash (NewFeatureNotifyWnd) build 3698585 shows over the game after
+// login. It sits in the modal layer, so actions and UI checks behind it act on a covered
+// screen. Its X button's handler did not close it from the agent; the window's own close
+// does, as a player's close would. Waits up to 10 s for it to appear. 'closed' or 'none'.
+const CLOSE_SPLASH_PYTHON = [
+  "result = 'none'",
+  "for _ in range(20):",
+  "    w = uicore.registry.GetWindow('NewFeatureNotifyWnd')",
+  "    if w and not w.destroyed:",
+  "        w.CloseByUser()",
+  "        blue.pyos.synchro.SleepWallclock(1000)",
+  "        result = 'closed'",
+  "        break",
+  "    blue.pyos.synchro.SleepWallclock(500)",
 ].join("\n");
 
 async function waitForNativeChat({ read, deadlineMs, now = Date.now,
@@ -785,6 +801,7 @@ function actSummary(value) {
 module.exports = {
   CHAT_READINESS_PYTHON,
   SKIP_TUTORIAL_PYTHON,
+  CLOSE_SPLASH_PYTHON,
   prepareClientLaunch,
   waitForNativeChat,
   BALLPARK_LATE_MS,

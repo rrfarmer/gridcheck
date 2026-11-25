@@ -61,6 +61,7 @@ node tools/gridcheck/bin/gridcheck.js init --force          # replace an existin
 | `handshake` | where the bridge writes its port and token | `_local/agentBridge/bridge.json` |
 | `listeners` | which ports `gridcheck up` can move, and how | probed |
 | `nativeClient` | reserve shared HTTPS443 and XMPP5222 for the supported native client | `false` |
+| `nativeClientChatHost` | with `nativeClient`, put chat on this loopback address (port 5222) and keep HTTPS on the block, to run beside a server that holds `127.0.0.1` | none |
 | `daemons.market` | the market daemon and its database | on if the tree has its source and a database |
 
 The environment wins over the file, as it does for the server: `EVEJS_GAMESTORE_DATA_DIR` moves the
@@ -151,6 +152,32 @@ when no server is up. `--offline` always reads the files; `--json` prints the wh
   to.
 - **loadout**: whether the tree has the stock ship helpers `gridcheck loadout` builds a ship from.
   Without a running server it reads each module's exports from its file, without loading it.
+
+## A server in a Docker container
+
+Attach mode works with a server that runs in a container built from a tree gridcheck is installed in.
+The bridge listens inside the container, so it has to listen on every address and on a port the
+container publishes, and the CLI on the host has to find its handshake and log:
+
+| Container setting | Why |
+|---|---|
+| `EVEJS_AGENT_BRIDGE_HOST=0.0.0.0` | the bridge listens on every address (loopback inside a container is the container's) |
+| `EVEJS_AGENT_BRIDGE_PORT=<port>` and `-p 127.0.0.1:<port>:<port>` | a fixed bridge port, published on the host's loopback |
+| `EVEJS_AGENT_BRIDGE_CONTAINER=<container name>` | the handshake names the container; the CLI asks `docker inspect` whether it runs, as its pid is not the host's |
+| the host tree's `_local/agentBridge` mounted at the image's `<tree>/_local/agentBridge` | the handshake lands where the host CLI reads it |
+| a host folder mounted over the server's log folder, and `EVEJS_AGENT_BRIDGE_HOST_LOG_FILE=<host path to server.log>` | `watch`, `log` and `run` read the log on the host |
+| the game and gateway ports published on the same numbers | the handshake carries the container's own port numbers |
+| `EVEJS_AGENT_BRIDGE_PUBLISHED_PORTS={"cdn":443}` | a listener the container publishes on another host port (here its CDN 26003 as the host's 443, which `client launch` needs); the handshake names the host port |
+| the host tree's `gridcheck.config.json` mounted read-only at the image's `<tree>/gridcheck.config.json` | the bridge hands out client tokens only in a gridcheck test tree, and an image built with a `.dockerignore` may not carry the file |
+
+The handshake names `127.0.0.1` for a bridge listening on `0.0.0.0`
+(`EVEJS_AGENT_BRIDGE_ADVERTISE_HOST` overrides it). The bridge's token is in the handshake only, so mount the
+handshake folder from the host and nowhere else.
+
+The EVE client runs on the host, where the CLI does: `client launch` starts it there, and `doctor`
+looks for its `exefile.exe` on the host even when the rest of its report comes from the container's server.
+With PowerShell, write the published-ports JSON with escaped quotes (`'{\"cdn\":443}'`) when it goes to
+`docker run` as an argument: Windows PowerShell 5.1 drops bare double quotes from a native command's arguments.
 
 ## Stock EveJS's differences
 

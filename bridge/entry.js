@@ -61,9 +61,13 @@ function serverPorts(stock, env = process.env) {
     const numeric = Math.trunc(Number(value) || 0);
     return numeric > 0 && numeric < 65536 ? numeric : null;
   };
+  // A native chat host (core/ports.js nativeClientPorts) moves chat off 127.0.0.1.
+  const chatHost = String(env.EVEJS_XMPP_CONNECT_HOST || "").trim();
+  const xmppHost = /^127\.\d+\.\d+\.\d+$/.test(chatHost) && chatHost !== "127.0.0.1" ? chatHost : null;
   return { game: port(config.serverPort), gateway: port(config.microservicesPort),
     xmpp: port(env.EVEJS_XMPP_SERVER_PORT) || 5222,
-    cdn: port(env.EVEJS_PROXY_LOOPBACK_CDN_LISTEN_PORT) || 443 };
+    cdn: port(env.EVEJS_PROXY_LOOPBACK_CDN_LISTEN_PORT) || 443,
+    ...(xmppHost ? { xmppHost } : {}) };
 }
 
 // The client view runs only if the decoder reads this tree's ball layout.
@@ -78,6 +82,18 @@ function probeLayout(stock) {
 function resolvePort(env = process.env) {
   const configured = Math.trunc(Number(env.EVEJS_AGENT_BRIDGE_PORT) || 0);
   return configured > 0 && configured < 65536 ? configured : DEFAULT_PORT;
+}
+
+// A container publishes some of its listeners on other host ports (its CDN 26003 as the host's 443):
+// EVEJS_AGENT_BRIDGE_PUBLISHED_PORTS, a JSON object of listener name to host port, says so for the handshake.
+function publishedPorts(env = process.env) {
+  if (!env.EVEJS_AGENT_BRIDGE_PUBLISHED_PORTS) return {};
+  try {
+    const parsed = JSON.parse(env.EVEJS_AGENT_BRIDGE_PUBLISHED_PORTS);
+    return Object.fromEntries(Object.entries(parsed || {}).filter(([, port]) => Number.isInteger(port) && port > 0 && port < 65536));
+  } catch (_error) {
+    return {};
+  }
 }
 
 function optional(load) {
@@ -285,12 +301,17 @@ function createService({ serverRoot, stock: givenStock = null, pluginsDir = DEFA
       routes,
       port: port === null ? resolvePort(env) : port,
       handshakePath: config.handshake,
+      // A server in a container (EVEJS_AGENT_BRIDGE_HOST=0.0.0.0, the port published): see docs/TREES.md, Docker.
+      listenHost: env.EVEJS_AGENT_BRIDGE_HOST || undefined,
+      advertiseHost: env.EVEJS_AGENT_BRIDGE_ADVERTISE_HOST || null,
       log,
       // What attach mode needs to find this server's gateway, log and store.
       handshakeExtra: () => ({
         treeRoot,
-        ports: serverPorts(stock, env),
-        logFile: optional(() => stock.dataRoot.resolveDataRootPath("logs", "server.log")) || config.logFile,
+        ports: { ...serverPorts(stock, env), ...publishedPorts(env) },
+        logFile: env.EVEJS_AGENT_BRIDGE_HOST_LOG_FILE || optional(() => stock.dataRoot.resolveDataRootPath("logs", "server.log")) || config.logFile,
+        // The container the server runs in, by name: the CLI asks Docker whether it is up, as the host has no such pid.
+        ...(env.EVEJS_AGENT_BRIDGE_CONTAINER ? { container: env.EVEJS_AGENT_BRIDGE_CONTAINER } : {}),
         dataDir: optional(() => stock.storeRoot.resolveDataDir()) || config.dataDir,
         tool: copyInfo(),
         profiler: perf.profiler,
@@ -331,4 +352,5 @@ function createService({ serverRoot, stock: givenStock = null, pluginsDir = DEFA
 
 module.exports = {
   createService,
+  serverPorts,
 };
