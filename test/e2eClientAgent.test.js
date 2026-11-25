@@ -147,11 +147,11 @@ test("Attach answers the agent to the token's own session; a command round-trips
 test("Hello records the client's own pid and build; Events reach subscribers and GET /client/events as timeline lines", () => {
   let clock = 1000;
   const { agent, service, token, session } = attached({ now: () => clock, characterID: 140000006 });
-  const hello = JSON.stringify({ pid: 4242, build: 3396210, checkedBuild: 3396210, agent: 4 });
+  const hello = JSON.stringify({ pid: 4242, build: 3724492, checkedBuild: 3724492, agent: 4 });
   assert.equal(service.Handle_Hello([token, hello], fakeSession(7)), false, "another session");
   assert.equal(service.Handle_Hello([token, Buffer.from(hello)], session), true);
   const [row] = agent.routes["GET /client/agents"]().body.agents;
-  assert.deepEqual([row.pid, row.build, row.checkedBuild, row.agentVersion], [4242, "3396210", "3396210", 4]);
+  assert.deepEqual([row.pid, row.build, row.checkedBuild, row.agentVersion], [4242, "3724492", "3724492", 4]);
 
   const seen = [];
   const unsubscribe = agent.subscribe((event) => seen.push(event));
@@ -336,7 +336,7 @@ def LogException(extraText='', channel='general'):
     logmodule._LogException(sys.exc_info(), extraText, channel, 1, 1, None, 1, None, 1)
 logmodule.LogException = LogException
 eveprefs = types.ModuleType('eveprefs')
-eveprefs.boot = types.SimpleNamespace(build=3396210)
+eveprefs.boot = types.SimpleNamespace(build=3724492)
 trinity = types.ModuleType('trinity')
 shot = []
 class Target(object):
@@ -556,7 +556,7 @@ eveprefs.boot.build = 3400000
 send(28, 'ui', {'depth': 0})
 send(29, 'eval', {'code': '1'})
 send(30, 'ui', {'depth': 0, 'anyBuild': True})
-eveprefs.boot.build = 3396210
+eveprefs.boot.build = 3724492
 send(31, 'screenshot', {'path': ${JSON.stringify(SHOT_PATH)}})
 send(32, 'screenshot', {'path': 'shot.png'})
 send(33, 'eval', {'code': 'y = 5\\ny * 2'})
@@ -603,8 +603,8 @@ print(json.dumps({'replies': replies, 'hellos': hellos, 'batches': batches, 'log
     [36, true], [37, true]], JSON.stringify(replies.filter((reply) => !reply.ok).map((reply) => [reply.id, reply.error.trim().split("\n").pop()])));
 
   assert.deepEqual([hellos.length, hellos[0].agent, hellos[0].build, hellos[0].checkedBuild, typeof hellos[0].pid],
-    [1, 11, 3396210, 3396210, "number"]);
-  assert.match(byID[28].error, /ui uses client code checked against build 3396210; this client is build 3400000/,
+    [1, 11, 3724492, 3724492, "number"]);
+  assert.match(byID[28].error, /ui uses client code checked against build 3724492; this client is build 3400000/,
     "another build: ops that use client names refuse, eval and anyBuild still run");
   assert.equal(byID[1].value.session.charid, 90000001);
   assert.equal(byID[1].value.session.role, "7348784299939993600", "an integer past 2^53 goes as a string");

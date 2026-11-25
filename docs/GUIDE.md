@@ -721,7 +721,7 @@ for both sides.
 
 **Driving the client.** Everything below runs inside the client, through the code a player's
 input reaches, so the client's window can stay in the background. Its names were checked against
-the decompiled client (build 3396210); `agent.py` lists them.
+the decompiled client (build 3724492); `agent.py` lists them.
 
 - `act <action> [<target>]` does what a player does, through the client's own services, as CCP's
   own code calls them:

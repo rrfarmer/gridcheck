@@ -41,7 +41,7 @@ frames = []
 module('blue', pyos=types.SimpleNamespace(synchro=types.SimpleNamespace(SleepWallclock=sleep_wallclock, Yield=lambda: frames.append(1))),
        os=types.SimpleNamespace(GetWallclockTime=lambda: 1, GetSimTime=lambda: clock[0] * 10000))
 module('uthread', new=lambda fn, *args: fn(*args))
-module('eveprefs', boot=types.SimpleNamespace(build=3396210))
+module('eveprefs', boot=types.SimpleNamespace(build=3724492))
 logmodule = module('logmodule', _LogException=lambda *a, **k: None)
 
 class Tasklet(object):

@@ -6,7 +6,7 @@
 # gridcheckClient.Reply(token, {"id", "ok", "value" | "error"}). A command that
 # loops without yielding stalls the client, as any client code would.
 #
-# Every client name used here, with the module that defines it in build 3396210
+# Every client name used here, with the module that defines it in build 3724492
 # (CHECKED_BUILD), from the whole client decompiled by tools/ClientCodeGrabber.
 # Keep that tree outside the repo; check a name there before adding it.
 #   blue.pyos.synchro.SleepWallclock, blue.os.GetWallclockTime, blue.os.GetSimTime  native (blue)
@@ -118,7 +118,7 @@ except ImportError:
 VERSION = 11
 # The build the client names above were checked against. Ops that use them
 # refuse on another build unless the command passes anyBuild; these don't.
-CHECKED_BUILD = 3396210
+CHECKED_BUILD = 3724492
 BUILD_FREE_OPS = ('ping', 'eval', 'events', 'flush', 'rpc', 'inspect')
 # Ops whose errors are their caller's alone: a poll loop of them would bury the timeline.
 CALLER_ERROR_OPS = ('eval', 'rpc')
