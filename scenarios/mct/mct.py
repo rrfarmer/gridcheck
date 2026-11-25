@@ -1,6 +1,6 @@
 # Multiple Character Training checks for a real EVE client (scenario mct-certificate.json).
 #
-# What the client does (build 3396210):
+# What the client does (build 3724492; these functions are unchanged since 3396210):
 #  - menucheckers/itemCheckers.OfferActivateMultiTraining offers "Activate" for a Multiple Pilot
 #    Training Certificate (type 34133); menusvc opens activateMultiTraining.ActivateMultiTraining.
 #  - ActivateMultiTrainingWindow.Reload reads userSvc.GetUpdatedMultiCharacterTraining and draws

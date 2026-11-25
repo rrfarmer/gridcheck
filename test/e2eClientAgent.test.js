@@ -183,7 +183,7 @@ test("the retail client's content-host gaierror is noise: conditions skip it unl
   const { agent, service, token, session } = attached({ characterID: 140000006 });
   const seen = [];
   agent.subscribe((event) => seen.push(event));
-  const root = "C:\\BuildAgent\\work\\20d73f1b24eed06e\\eve\\release\\V24.01\\packages\\";
+  const root = "C:\\BuildAgent\\work\\20d73f1b24eed06e\\eve\\release\\V24.02\\packages\\";
   service.Handle_Events([token, JSON.stringify({ events: [
     { seq: 1, kind: "exception", type: "gaierror", message: "[Errno 11001] getaddrinfo failed",
       where: `${root}content\\client\\flatbuffer\\repository.py(107) _request_update_task` },

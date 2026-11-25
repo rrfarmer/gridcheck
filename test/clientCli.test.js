@@ -124,7 +124,7 @@ test("eval --assert exits 1 unless the value is exactly True; --file sends the f
 
 test("pointer sends its path as numbers; capture-frames saves PNGs and frames.json, and won't reuse a folder", async () => {
   const client = await fixture((op, args) => {
-    if (op === "ping") return { pid: 4242, build: 3396210, session: { charid: 123 } };
+    if (op === "ping") return { pid: 4242, build: 3724492, session: { charid: 123 } };
     if (op === "screenshot") {
       fs.writeFileSync(args.path, encodePng({ width: 1, height: 1, pixels: Buffer.from([1, 2, 3, 255]) }));
       return { width: 1, height: 1 };
@@ -144,7 +144,7 @@ test("pointer sends its path as numbers; capture-frames saves PNGs and frames.js
     const captured = await client.run(["capture-frames", "--out", frames, "--count", "2", "--interval", "50"]);
     assert.strictEqual(captured.code, 0, captured.stderr);
     const manifest = JSON.parse(fs.readFileSync(path.join(frames, "frames.json"), "utf8"));
-    assert.deepStrictEqual([manifest.frames.length, manifest.identity], [2, { pid: 4242, charid: 123, build: 3396210 }]);
+    assert.deepStrictEqual([manifest.frames.length, manifest.identity], [2, { pid: 4242, charid: 123, build: 3724492 }]);
     assert.ok(fs.existsSync(path.join(frames, "frame-001.png")));
     const again = await client.run(["capture-frames", "--out", frames]);
     assert.notStrictEqual(again.code, 0, "an existing capture isn't overwritten");

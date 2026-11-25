@@ -129,7 +129,7 @@ test("frame sequences: pixels, time from the first frame, counts and order", (t)
 test("a capture times each frame and fails on a new client, a missing picture or a new size", async (t) => {
   const dir = tempDir(t);
   let clock = 0;
-  let who = { pid: 1, charid: 2, build: 3396210 };
+  let who = { pid: 1, charid: 2, build: 3724492 };
   const base = { spec: { count: 3, intervalMs: 100 }, now: () => clock, sleep: async (ms) => { clock += ms; }, identity: async () => who,
     capture: async (file) => {
       clock += 20;
@@ -147,7 +147,7 @@ test("a capture times each frame and fails on a new client, a missing picture or
     who = { ...who, charid: 9 };
     return {};
   } }), /client changed/);
-  who = { pid: 1, charid: 2, build: 3396210 };
+  who = { pid: 1, charid: 2, build: 3724492 };
   let shots = 0;
   await assert.rejects(visual.captureSequence({ ...base, directory: path.join(dir, "resize"), capture: async (file) => {
     shots += 1;

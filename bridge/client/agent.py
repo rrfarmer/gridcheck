@@ -7,7 +7,7 @@
 # loops without yielding stalls the client, as any client code would.
 #
 # Every client name used here, with the module that defines it in build 3724492
-# (CHECKED_BUILD), from the whole client decompiled by tools/ClientCodeGrabber.
+# (CHECKED_BUILD), from the whole decompiled client (EveJS doc/CLIENT_REFERENCE.md says where it is).
 # Keep that tree outside the repo; check a name there before adding it.
 #   blue.pyos.synchro.SleepWallclock, blue.os.GetWallclockTime, blue.os.GetSimTime  native (blue)
 #   session.mutating, session.nextSessionChange (blue sim time; a change before it is refused)

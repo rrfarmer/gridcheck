@@ -6,7 +6,7 @@
 #     from the pod alike.
 #  2. A named clone lost its name after the player jumped into it and out again.
 #
-# What the client does (build 3396210):
+# What the client does (build 3724492; these functions are unchanged since 3396210):
 #  - skillsvc.GetImplants caches the implants the first time it is called (the Augmentations tab
 #    calls it). Only OnServerImplantsChanged -> GetCharacterAttributes(True) refreshes the cache.
 #  - menucheckers/itemCheckers.OfferPlugInImplant hides Plug In Implant while the implant's slot is

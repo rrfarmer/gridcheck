@@ -55,12 +55,16 @@ Recent npm versions warn that `better-sqlite3` and `protobufjs` have install scr
 `CreateDatabase.bat` downloads the EVE static data export (several hundred MB), extracts it to
 `_local/sde/`, and writes `_local/gameStore/data`. If you already have that build extracted, run the
 generator directly instead, on any OS. The build number is `SDE_BUILD` in `CreateDatabase.bat`;
-0.12.9 names 3396210:
+current EveJS names 3724492. CCP published no SDE for that build, so the script downloads archive
+`SDE_ARCHIVE_BUILD` (3720952) and stamps the extracted folder as 3724492
+(`tools/DatabaseCreator/validate-sde-directory.js --stamp`). With that folder already extracted
+and stamped:
 
 ```bash
 node --max-old-space-size=8192 tools/DatabaseCreator/database-creator.js \
-  --sde-dir <extracted eve-online-static-data-3396210-jsonl> --out _local/gameStore/data --build 3396210 \
-  --sde-url https://developers.eveonline.com/static-data/tranquility/eve-online-static-data-3396210-jsonl.zip --force
+  --sde-dir <stamped eve-online-static-data-3724492-jsonl> --out _local/gameStore/data \
+  --client-root <EVE 3724492 install> --build 3724492 --client-build 3724492 \
+  --sde-url https://developers.eveonline.com/static-data/tranquility/eve-online-static-data-3720952-jsonl.zip --force
 ```
 
 **3. Set the tree up.** From the Gridcheck checkout, one command does the rest:
