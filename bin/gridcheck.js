@@ -2144,9 +2144,9 @@ const STEP_RUNNERS = {
 
 // A row value on disk within step.seconds: what a crash at that moment would keep.
 async function runSaved(step) {
-  const { table, key, path: dotted, equals } = step.saved;
+  const { table, key, path: dotted, equals, notEquals } = step.saved;
   const result = await require("../core/storeRead").waitForRow(WORLD.world, table, String(key),
-    { dotted: dotted || null, equals, timeoutMs: step.seconds * 1000 });
+    { dotted: dotted || null, equals, notEquals, timeoutMs: step.seconds * 1000 });
   const what = `${table} ${key}${dotted ? ` ${dotted}` : ""}`;
   return result.met
     ? { ok: true, text: `${what} on disk after ${(result.waitedMs / 1000).toFixed(2)}s: ${JSON.stringify(result.value)}` }

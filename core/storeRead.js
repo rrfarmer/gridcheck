@@ -103,12 +103,15 @@ function sameValue(actual, expected) {
 
 // Polls the file until the row (or the value at a path) equals `equals`, or until it exists when
 // `equals` is undefined. Resolves { met, waitedMs, value }.
-async function waitForRow(file, table, key, { dotted = null, equals, timeoutMs = 10_000, everyMs = 100 } = {}) {
+// `notEquals` waits instead until the value is on disk and differs from it.
+async function waitForRow(file, table, key, { dotted = null, equals, notEquals, timeoutMs = 10_000, everyMs = 100 } = {}) {
   const startedAt = Date.now();
   let last;
   for (;;) {
     last = readRow(file, table, key, dotted);
-    const met = equals === undefined ? last.found && last.value !== undefined : sameValue(last.value, equals);
+    const present = last.found && last.value !== undefined;
+    const met = equals !== undefined ? sameValue(last.value, equals)
+      : notEquals !== undefined ? present && !sameValue(last.value, notEquals) : present;
     if (met) return { met: true, waitedMs: Date.now() - startedAt, value: last.value };
     if (Date.now() - startedAt >= timeoutMs) return { met: false, waitedMs: Date.now() - startedAt, value: last.value };
     await new Promise((resolve) => setTimeout(resolve, everyMs));

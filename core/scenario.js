@@ -187,7 +187,8 @@ function describeStep(step, registry = defaultRegistry()) {
     case "wait": return `wait ${step.seconds}s`;
     case "waitFor": return `waitFor ${step.condition.text} (up to ${step.seconds}s)`;
     case "saved": return `saved ${step.saved.table} ${step.saved.key}${step.saved.path ? ` ${step.saved.path}` : ""}` +
-      `${step.saved.equals !== undefined ? ` = ${JSON.stringify(step.saved.equals)}` : ""} within ${step.seconds}s`;
+      `${step.saved.equals !== undefined ? ` = ${JSON.stringify(step.saved.equals)}` : ""}` +
+      `${step.saved.notEquals !== undefined ? ` != ${JSON.stringify(step.saved.notEquals)}` : ""} within ${step.seconds}s`;
     case "saves": return step.saves === "reset" ? "saves reset" : "saves: none blocked the game thread";
     case "repeat": return `repeat every ${step.every}s${step.times ? ` ${step.times} times` : ""}: ` +
       `${step.steps.map((inner) => describeStep(inner, registry)).join(", ")}`;
@@ -603,7 +604,7 @@ function validateScenario(raw, { source = "scenario", defaultName = null, worldE
         }
         case "saved": {
           // { "saved": { "table": "items", "key": "$ship", "path": "locationID", "equals": 30002537, "within": 3 } }
-          const keys = ["table", "key", "path", "equals", "within"];
+          const keys = ["table", "key", "path", "equals", "notEquals", "within"];
           if (!isObject(value)) {
             problem(where, 'saved: { "table": ..., "key": ..., "path": "a.b", "equals": ..., "within": seconds }');
             break;
@@ -614,13 +615,14 @@ function validateScenario(raw, { source = "scenario", defaultName = null, worldE
           else bound(value.key, "saved.key");
           if (value.path !== undefined && typeof value.path !== "string") problem(`${where}.saved.path`, "a dotted path, e.g. locationID or a.b.0");
           if (value.equals !== undefined) bound(value.equals, "saved.equals");
+          if (value.equals !== undefined && value.notEquals !== undefined) problem(`${where}.saved`, "equals or notEquals, not both");
           const within = value.within === undefined ? 5 : value.within;
           if (!positive(within)) problem(`${where}.saved.within`, "seconds, above 0");
           else {
             step.seconds = within;
             if (!during) budget += within;
           }
-          step.saved = { table: value.table, key: value.key, path: value.path, equals: value.equals };
+          step.saved = { table: value.table, key: value.key, path: value.path, equals: value.equals, notEquals: value.notEquals };
           break;
         }
         case "saves":

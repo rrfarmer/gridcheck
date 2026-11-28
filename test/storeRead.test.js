@@ -68,6 +68,8 @@ test("waiting for a value returns once it is on disk, or reports the last value 
   const later = await store.waitForRow(file, "skillPlans", "140000006", { dotted: "plan", equals: "gamma", timeoutMs: 3000 });
   assert.equal(later.met, true);
   assert.ok(later.waitedMs >= 100, String(later.waitedMs));
+  const changed = await store.waitForRow(file, "skillPlans", "140000006", { dotted: "plan", notEquals: "beta", timeoutMs: 500 });
+  assert.deepEqual({ met: changed.met, value: changed.value }, { met: true, value: "gamma" });
   const missed = await store.waitForRow(file, "skillPlans", "140000006", { dotted: "plan", equals: "delta", timeoutMs: 200 });
   assert.deepEqual({ met: missed.met, value: missed.value }, { met: false, value: "gamma" });
 });
