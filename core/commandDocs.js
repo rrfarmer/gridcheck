@@ -140,6 +140,23 @@ const DOCS = {
       "character's session doesn't survive a restart: `gridcheck login` again.",
     examples: [["gridcheck restart --clients", "reload the server's code and get the client back"]],
   },
+  kill: {
+    group: "server", managed: true,
+    summary: "Hard-kills the server `up` started, as a crash would: no shutdown hooks and no last save. The world stays as the " +
+      "server left it on disk; `up` with no --world boots it again and its startup recovery runs.",
+    note: "Its world lease stays live until it expires; `up` waits it out. Pair it with `store row` to see what a crash keeps.",
+  },
+  store: {
+    group: "worlds",
+    summary: "What the game store holds on disk now, read-only while the server runs: what a crash would leave, not what the " +
+      "server holds in memory. row reads one row (--path a.b for one value), keys lists row keys, wait polls until a value " +
+      "is on disk and says how long it took, outbox counts the journal entries the persistence worker has not retired.",
+    flags: [["--path <a.b>", "the whole row", "A dotted path inside the row's JSON."],
+      ["--equals <json>", "any value", "store wait: the value to wait for."],
+      ["--timeout <s>", "10", "store wait: how long to wait."], ["--prefix <text>", "none", "store keys: keys starting with it."],
+      ["--limit <n>", "50", "store keys: how many to list."], ["--json", null, "The result as JSON."]],
+    note: "A grouped row is named group/id. Exit 1 when the row is not on disk or the wait timed out.",
+  },
   status: {
     group: "server", mcp: "status",
     summary: "The mode, ports, server pid and boot time, gateway, bridge, daemons and the character held.",

@@ -3189,10 +3189,12 @@ function upOptions(flags) {
 const SERVER_DEFAULTS = Object.freeze({ EVEJS_NEW_CHARACTER_EXPERIENCE_MODE: "disabled" });
 
 // The server's environment: the defaults, the shell's, --env, then gridcheck's own,
-// with the data dir as the config resolved it so the server and this CLI agree.
+// with the data dir and data root as the config resolved them so the server and this CLI agree:
+// the server writes its log, runtime images and other files under the data root.
 function serverSpawnEnv(options, { base = process.env, profile = null, ports = TREE_PORTS } = {}) {
   return { ...SERVER_DEFAULTS, ...base, ...options.serverEnv, ...serverEnvironment(ports, LISTENERS), ...options.env,
-    ...profileEnvironment(profile), EVEJS_GAMESTORE_DATA_DIR: CONFIG.dataDir, EVEJS_AGENT_BRIDGE: "1" };
+    ...profileEnvironment(profile), EVEJS_GAMESTORE_DATA_DIR: CONFIG.dataDir, EVEJS_DATA_ROOT: CONFIG.dataRoot,
+    EVEJS_AGENT_BRIDGE: "1" };
 }
 
 // The variables gridcheck sets on the server itself -> why --env may not.
@@ -3201,6 +3203,7 @@ function ownServerVariables() {
   const own = new Map();
   for (const name of Object.keys(serverEnvironment(TREE_PORTS, LISTENERS))) own.set(name.toUpperCase(), "it moves the server onto this tree's ports");
   own.set("EVEJS_GAMESTORE_DATA_DIR", "it points the server at the data dir this tree's config names");
+  own.set("EVEJS_DATA_ROOT", "it points the server at the data root this tree's config names");
   own.set("EVEJS_AGENT_BRIDGE", "it turns on the agent bridge every command talks to");
   for (const name of ["EVEJS_TICK_PROFILE", "EVEJS_TICK_PROFILE_EVERY"]) own.set(name, "use --profile and --profile-every");
   for (const flag of REGISTRY.upFlags) if (flag.env) own.set(flag.env.toUpperCase(), `use --${flag.flag}`);
@@ -3438,6 +3441,85 @@ async function cmdDown(flags) {
     console.log(`stopped market daemon pid ${run.marketPid}`);
   }
   if (run.pid && !run.stoppedAtMs) writeRun({ ...run, stoppedAtMs: Date.now() });
+}
+
+// Hard-kills the server `gridcheck up` started, as a crash or power loss would: no shutdown hooks,
+// no last save. The world stays as the server left it on disk; `gridcheck up` with no --world
+// boots it again and its startup recovery runs. The market daemon keeps running; `up` stops it.
+async function cmdKill() {
+  requireManaged("kill");
+  const run = readRun() || {};
+  const handshake = readHandshake();
+  if (startedElsewhere(handshake)) {
+    throw new CliError(`the server up (pid ${handshake.pid}) wasn't started by \`gridcheck up\`; gridcheck kills only its own`);
+  }
+  const serverPid = handshake ? handshake.pid : runLive(run) ? run.pid : null;
+  if (!serverPid) {
+    console.log("no server from this tree is running");
+    return;
+  }
+  stopPid(serverPid);
+  if (!await waitForExit(serverPid, 30_000)) throw new CliError(`pid ${serverPid} still running 30s after the kill`);
+  const state = readState();
+  if (state.bridgeSessionID) writeState({ ...state, bridgeSessionID: null });
+  if (run.pid && !run.stoppedAtMs) writeRun({ ...run, stoppedAtMs: Date.now(), killed: true });
+  console.log(`killed pid ${serverPid} with no shutdown save; its world lease stays live until it expires. ` +
+    "`gridcheck up` boots the same world again");
+}
+
+// What the game store holds on disk now, while the server runs: what a crash would leave.
+async function cmdStore(positionals, flags) {
+  const store = require("../core/storeRead");
+  const [sub, table, key] = positionals;
+  const file = WORLD.world;
+  const show = (value) => (flags.json ? JSON.stringify(value) : JSON.stringify(value, null, 2));
+  if (sub === "row") {
+    if (!table || key === undefined) throw new CliError("store row needs a table and a row key, e.g. gridcheck store row characters 140000005");
+    const row = store.readRow(file, table, key, flags.path || null);
+    if (!row.found) {
+      console.log(flags.json ? JSON.stringify(row) : `${table} ${key}: not on disk`);
+      process.exitCode = 1;
+      return;
+    }
+    console.log(flags.json ? JSON.stringify(row) : `${table} ${key}${flags.path ? ` ${flags.path}` : ""}:\n${show(row.value)}`);
+    return;
+  }
+  if (sub === "keys") {
+    if (!table) throw new CliError("store keys needs a table, e.g. gridcheck store keys skillPlans --prefix 14");
+    const listed = store.listKeys(file, table, { prefix: flags.prefix ? String(flags.prefix) : "", limit: Number(flags.limit) || 50 });
+    if (flags.json) console.log(JSON.stringify(listed));
+    else console.log(`${table}: ${listed.total} row(s)${flags.prefix ? ` starting ${flags.prefix}` : ""}\n${listed.keys.join("\n")}`);
+    return;
+  }
+  if (sub === "wait") {
+    if (!table || key === undefined) throw new CliError("store wait needs a table and a row key");
+    let equals;
+    if (flags.equals !== undefined) {
+      try {
+        equals = JSON.parse(String(flags.equals));
+      } catch (_error) {
+        equals = String(flags.equals);
+      }
+    }
+    const timeoutMs = Math.max(0.1, Number(flags.timeout) || 10) * 1000;
+    const result = await store.waitForRow(file, table, key, { dotted: flags.path || null, equals, timeoutMs });
+    if (flags.json) console.log(JSON.stringify(result));
+    else console.log(`${result.met ? "on disk" : "not on disk"} after ${(result.waitedMs / 1000).toFixed(2)}s: ${JSON.stringify(result.value)}`);
+    if (!result.met) process.exitCode = 1;
+    return;
+  }
+  if (sub === "outbox") {
+    const outbox = store.readOutbox(file);
+    if (flags.json) console.log(JSON.stringify(outbox));
+    else {
+      console.log(`${outbox.pending} journal entr${outbox.pending === 1 ? "y" : "ies"} not yet retired`);
+      for (const [name, states] of Object.entries(outbox.tables)) {
+        console.log(`  ${name}: ${Object.entries(states).map(([state, count]) => `${count} ${state}`).join(", ")}`);
+      }
+    }
+    return;
+  }
+  throw new CliError("store needs row, keys, wait or outbox; gridcheck help store");
 }
 
 // The up flags a restart boots with: the ones given, else the last up's
@@ -4133,6 +4215,12 @@ const CORE_COMMANDS = {
   up: { usage: upUsage(), run: (_positionals, flags) => cmdUp(flags) },
   down: { usage: ["down [--force] [--keep-clients]"], run: (_positionals, flags) => cmdDown(flags) },
   restart: { usage: ["restart [--clients] [--world <name> | --fresh] [--timeout 600] [up flags]"], run: (_positionals, flags) => cmdRestart(flags) },
+  kill: { usage: ["kill"], run: () => cmdKill() },
+  store: {
+    usage: ["store row <table> <key> [--path a.b] [--json] | store keys <table> [--prefix <text>] [--limit 50] [--json]",
+      "store wait <table> <key> [--path a.b] [--equals <json>] [--timeout 10] [--json] | store outbox [--json]"],
+    run: (positionals, flags) => cmdStore(positionals, flags),
+  },
   status: { usage: ["status"], run: () => cmdStatus() },
   ports: {
     usage: ["ports"],

@@ -98,6 +98,25 @@ character, and `gridcheck teleport <name>` takes a system name, which stock `/tr
 Start `gridcheck watch --for 60` in the background before you act, to see the action's effect. `gridcheck
 perf --for 10` measures server ticks; the primer covers performance runs.
 
+## What is saved, and what a crash keeps
+
+The server holds its state in memory and saves it to `gamestore.sqlite` on its own schedule (EveJS:
+one group of every changed table per 2 s slot). `gridcheck world items` and the grid read the live
+server; these read the file, which is what a crash would leave:
+
+```
+gridcheck store row characters 140000005 --path balance     # one row, or one value in it
+gridcheck store keys skillPlans --prefix 1400                # row keys; a grouped row is group/id
+gridcheck store wait items 990000501 --path quantity --equals 5 --timeout 5   # how long until it's on disk
+gridcheck store outbox                                       # journal entries the worker hasn't retired
+gridcheck kill                                               # hard kill: no shutdown hooks, no last save
+gridcheck up                                                 # the same world again; startup recovery runs
+```
+
+`store wait` exits 1 when the value isn't on disk in time. `kill` leaves the world lease live until
+it expires; `up` waits it out. Together they check a save rule: act, `store wait` for the row, act
+again, `kill` at once, `up`, and `store row` shows which writes survived.
+
 ## A real EVE client
 
 Set `"nativeClient": true` in `gridcheck.config.json` before starting a managed
