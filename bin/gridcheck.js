@@ -2138,7 +2138,31 @@ const STEP_RUNNERS = {
   clientAct: (step) => runClientAct(step),
   clientDiff: (step) => runClientDiff(step),
   clientScreenshot: (step) => runClientScreenshot(step),
+  saved: (step) => runSaved(step),
+  saves: (step) => runSaves(step),
 };
+
+// A row value on disk within step.seconds: what a crash at that moment would keep.
+async function runSaved(step) {
+  const { table, key, path: dotted, equals } = step.saved;
+  const result = await require("../core/storeRead").waitForRow(WORLD.world, table, String(key),
+    { dotted: dotted || null, equals, timeoutMs: step.seconds * 1000 });
+  const what = `${table} ${key}${dotted ? ` ${dotted}` : ""}`;
+  return result.met
+    ? { ok: true, text: `${what} on disk after ${(result.waitedMs / 1000).toFixed(2)}s: ${JSON.stringify(result.value)}` }
+    : { ok: false, text: `${what} not on disk after ${step.seconds}s; disk has ${JSON.stringify(result.value)}` };
+}
+
+async function runSaves(step) {
+  if (step.saves === "reset") {
+    await bridge("POST", "/saves/reset", {});
+    return { ok: true, text: "save counts reset" };
+  }
+  const stats = await bridge("GET", "/saves?limit=5");
+  if (!stats.calls) return { ok: true, text: `no save blocked the game thread in ${((stats.nowMs - stats.sinceMs) / 1000).toFixed(0)}s` };
+  return { ok: false, text: `${stats.calls} save(s) blocked the game thread (${stats.blockedMs} ms): ` +
+    (stats.sites || []).map((site) => `${site.site} x${site.calls}`).join(", ") };
+}
 
 // ---------- scenario steps on a real EVE client (core/scenario.js) ----------
 

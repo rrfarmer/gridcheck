@@ -73,6 +73,10 @@ const CORE_STEP_KEYS = {
   loadout: ["loadout"],
   wait: ["wait"],
   waitFor: ["waitFor", "timeout"],
+  // What the game store holds on disk (core/storeRead.js): a row value saved within some seconds.
+  saved: ["saved"],
+  // The saves that blocked the game thread: "reset" starts the count, "none" fails if any.
+  saves: ["saves"],
   // { "repeat": [steps], "every": 5, "times": 12 }: the steps again every 5 s.
   repeat: ["repeat", "every", "times"],
   // A real EVE client (gridcheck client): "user" picks one when several are online.
@@ -182,6 +186,9 @@ function describeStep(step, registry = defaultRegistry()) {
     case "loadout": return loadoutTools.describeLoadout(step.loadout);
     case "wait": return `wait ${step.seconds}s`;
     case "waitFor": return `waitFor ${step.condition.text} (up to ${step.seconds}s)`;
+    case "saved": return `saved ${step.saved.table} ${step.saved.key}${step.saved.path ? ` ${step.saved.path}` : ""}` +
+      `${step.saved.equals !== undefined ? ` = ${JSON.stringify(step.saved.equals)}` : ""} within ${step.seconds}s`;
+    case "saves": return step.saves === "reset" ? "saves reset" : "saves: none blocked the game thread";
     case "repeat": return `repeat every ${step.every}s${step.times ? ` ${step.times} times` : ""}: ` +
       `${step.steps.map((inner) => describeStep(inner, registry)).join(", ")}`;
     case "clientLaunch": return `clientLaunch ${step.user || "e2eclient"}${step.name ? ` "${step.name}"` : ""}`;
@@ -594,6 +601,32 @@ function validateScenario(raw, { source = "scenario", defaultName = null, worldE
           }
           break;
         }
+        case "saved": {
+          // { "saved": { "table": "items", "key": "$ship", "path": "locationID", "equals": 30002537, "within": 3 } }
+          const keys = ["table", "key", "path", "equals", "within"];
+          if (!isObject(value)) {
+            problem(where, 'saved: { "table": ..., "key": ..., "path": "a.b", "equals": ..., "within": seconds }');
+            break;
+          }
+          for (const key of Object.keys(value)) if (!keys.includes(key)) problem(`${where}.saved.${key}`, `unknown key; ${keys.join(", ")}`);
+          if (typeof value.table !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(value.table)) problem(`${where}.saved.table`, "a table name");
+          if (typeof value.key !== "string" && typeof value.key !== "number") problem(`${where}.saved.key`, "a row key, or a $name");
+          else bound(value.key, "saved.key");
+          if (value.path !== undefined && typeof value.path !== "string") problem(`${where}.saved.path`, "a dotted path, e.g. locationID or a.b.0");
+          if (value.equals !== undefined) bound(value.equals, "saved.equals");
+          const within = value.within === undefined ? 5 : value.within;
+          if (!positive(within)) problem(`${where}.saved.within`, "seconds, above 0");
+          else {
+            step.seconds = within;
+            if (!during) budget += within;
+          }
+          step.saved = { table: value.table, key: value.key, path: value.path, equals: value.equals };
+          break;
+        }
+        case "saves":
+          if (value !== "reset" && value !== "none") problem(where, 'saves: "reset" or "none"');
+          else step.saves = value;
+          break;
         case "repeat": {
           if (inRepeat) {
             problem(where, "a repeat can't hold another repeat");
