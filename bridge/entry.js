@@ -272,6 +272,7 @@ function createService({ serverRoot, stock: givenStock = null, pluginsDir = DEFA
       items,
       perf,
       gridAnnotate,
+      saveStats: optional(() => serverRequire(serverRoot)("gameStore/syncSaveStats")),
       extraRoutes: [
         ...(clientAgentOn ? [{ owner: "client agent", routes: clientAgent.routes }] : []),
         ...hooks.map((hook) => ({ owner: `plugin ${hook.name}`, routes: hook.routes })),

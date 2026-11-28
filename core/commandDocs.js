@@ -150,11 +150,13 @@ const DOCS = {
     group: "worlds",
     summary: "What the game store holds on disk now, read-only while the server runs: what a crash would leave, not what the " +
       "server holds in memory. row reads one row (--path a.b for one value), keys lists row keys, wait polls until a value " +
-      "is on disk and says how long it took, outbox counts the journal entries the persistence worker has not retired.",
+      "is on disk and says how long it took, outbox counts the journal entries the persistence worker has not retired, " +
+      "saves (from the running server) counts the saves that blocked the game thread, by the line that asked.",
     flags: [["--path <a.b>", "the whole row", "A dotted path inside the row's JSON."],
       ["--equals <json>", "any value", "store wait: the value to wait for."],
       ["--timeout <s>", "10", "store wait: how long to wait."], ["--prefix <text>", "none", "store keys: keys starting with it."],
-      ["--limit <n>", "50", "store keys: how many to list."], ["--json", null, "The result as JSON."]],
+      ["--limit <n>", "50", "store keys: how many to list."], ["--reset", null, "store saves: start the counts again."],
+      ["--zero", null, "store saves: exit 1 when any save blocked the game thread."], ["--json", null, "The result as JSON."]],
     note: "A grouped row is named group/id. Exit 1 when the row is not on disk or the wait timed out.",
   },
   status: {

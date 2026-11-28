@@ -104,7 +104,7 @@ const AUTO = MODE === "auto";
 const BOOLEAN_FLAGS = new Set(["all", "json", "any-pid", "force", "fresh", "no-market", "no-log", "help",
   "check", "keep-up", "reuse", "positions", "once", "serve", "offline", "dry-run", "profile", "perf", "now", "detach", "mcp", "save", "hidden",
   "double", "set", "enter", "list", "any-build", "assert", "no-console", "tutorial", "keep-clients", "clients", "npc", "no-modules",
-  "noise", "exceptions", "shape", "inherited", "reads", "keep-wreck", "no-reload",
+  "noise", "exceptions", "shape", "inherited", "reads", "keep-wreck", "no-reload", "reset", "zero",
   ...REGISTRY.booleanFlags]);
 
 class CliError extends Error {}
@@ -3508,6 +3508,26 @@ async function cmdStore(positionals, flags) {
     if (!result.met) process.exitCode = 1;
     return;
   }
+  if (sub === "saves") {
+    if (flags.reset) {
+      await bridge("POST", "/saves/reset", {});
+      console.log("save counts reset");
+      return;
+    }
+    const stats = await bridge("GET", `/saves?limit=${Number(flags.limit) || 25}`);
+    if (flags.json) {
+      console.log(JSON.stringify(stats));
+      return;
+    }
+    const since = Math.max(0, (stats.nowMs - stats.sinceMs) / 1000);
+    console.log(`${stats.calls} save(s) blocked the game thread in ${since.toFixed(0)}s: ${stats.blockedMs} ms in all, ` +
+      `longest ${stats.maxMs} ms, ${stats.rows} row(s)`);
+    for (const site of stats.sites || []) {
+      console.log(`  ${site.site}${site.fn ? ` ${site.fn}` : ""}: ${site.calls} call(s), ${site.blockedMs} ms, ${site.kind}`);
+    }
+    if (flags.zero && stats.calls > 0) process.exitCode = 1;
+    return;
+  }
   if (sub === "outbox") {
     const outbox = store.readOutbox(file);
     if (flags.json) console.log(JSON.stringify(outbox));
@@ -3519,7 +3539,7 @@ async function cmdStore(positionals, flags) {
     }
     return;
   }
-  throw new CliError("store needs row, keys, wait or outbox; gridcheck help store");
+  throw new CliError("store needs row, keys, wait, outbox or saves; gridcheck help store");
 }
 
 // The up flags a restart boots with: the ones given, else the last up's
@@ -4218,7 +4238,8 @@ const CORE_COMMANDS = {
   kill: { usage: ["kill"], run: () => cmdKill() },
   store: {
     usage: ["store row <table> <key> [--path a.b] [--json] | store keys <table> [--prefix <text>] [--limit 50] [--json]",
-      "store wait <table> <key> [--path a.b] [--equals <json>] [--timeout 10] [--json] | store outbox [--json]"],
+      "store wait <table> <key> [--path a.b] [--equals <json>] [--timeout 10] [--json] | store outbox [--json]",
+      "store saves [--reset] [--zero] [--limit 25] [--json]"],
     run: (positionals, flags) => cmdStore(positionals, flags),
   },
   status: { usage: ["status"], run: () => cmdStatus() },

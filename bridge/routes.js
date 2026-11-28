@@ -98,6 +98,8 @@ function createRouteTable(log) {
 function createAgentBridgeRoutes({
   findSession, executeChatCommand, readGrid, watcher, requestShutdown, log, destinyTee = null, gridAnnotate = null,
   viewer = null, extraRoutes = [], capabilities = null, loadout = null, perf = null, items = null,
+  // The tree's count of saves that blocked the game thread (EveJS gameStore/syncSaveStats.js), or null.
+  saveStats = null,
   // Without a session: readGridAt(itemID, options) -> grid | null, inspector.inspect(itemID) -> { statusCode, body }
   // and explainAnchor(itemID) -> why there is no such entity.
   readGridAt = null, inspector = null, explainAnchor = null,
@@ -345,6 +347,16 @@ function createAgentBridgeRoutes({
   table.add("GET /items", ({ query }) => readItems(query), "core");
   table.add("POST /shutdown", () => shutdown(), "core");
   table.add("GET /perf", () => perfRoute("GET", {}), "core");
+  table.add("GET /saves", ({ query }) => {
+    if (!saveStats) return { statusCode: 503, body: { ok: false, error: "This tree does not count its saves (no gameStore/syncSaveStats)." } };
+    const limit = Number.isFinite(Number(query.limit)) ? Number(query.limit) : 25;
+    return { statusCode: 200, body: { ok: true, ...saveStats.getSnapshot({ limit }) } };
+  }, "core");
+  table.add("POST /saves/reset", () => {
+    if (!saveStats) return { statusCode: 503, body: { ok: false, error: "This tree does not count its saves (no gameStore/syncSaveStats)." } };
+    saveStats.reset();
+    return { statusCode: 200, body: { ok: true } };
+  }, "core");
   table.add("POST /perf", ({ body }) => perfRoute("POST", body), "core");
   table.add("GET /capabilities", ({ query }) => {
     if (typeof capabilities !== "function") return { statusCode: 503, body: { ok: false, error: "Capabilities are not available." } };

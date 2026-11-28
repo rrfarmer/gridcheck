@@ -109,6 +109,8 @@ gridcheck store row characters 140000005 --path balance     # one row, or one va
 gridcheck store keys skillPlans --prefix 1400                # row keys; a grouped row is group/id
 gridcheck store wait items 990000501 --path quantity --equals 5 --timeout 5   # how long until it's on disk
 gridcheck store outbox                                       # journal entries the worker hasn't retired
+gridcheck store saves --reset                                # start counting saves that block the game thread
+gridcheck store saves --zero                                 # exit 1 if any did, with the line that asked
 gridcheck kill                                               # hard kill: no shutdown hooks, no last save
 gridcheck up                                                 # the same world again; startup recovery runs
 ```
