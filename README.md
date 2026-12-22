@@ -246,7 +246,8 @@ vendored by this version.
 A mod adds its own events, scenario steps, commands and MCP tools as a plugin in
 `plugins/<name>/plugin.js`. Each plugin says whether it applies to a tree, and the core skips it
 in trees without its mod. [docs/GUIDE.md](docs/GUIDE.md#plugins) has the contract. This repo ships
-`plugins/lu` for the X-Eve Living Universe fork. A plugin kept in another project goes in the tree's
+`plugins/lu` for the X-Eve Living Universe fork, and `plugins/player`, steps for stock EveJS: gateway
+calls, drone orders, checked slash commands and server probes. A plugin kept in another project goes in the tree's
 `tools/gridcheck/plugins/<name>/`, as a folder or a link.
 
 ## Testing the tool
