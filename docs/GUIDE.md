@@ -178,7 +178,10 @@ Every watch times each server hook and reports it in END, as `costs.hooks["<plug
 `costs.hooks["<plugin>.onGrid"]` and `costs.hooks["<plugin>.offGrid"]` (`runs`, `msAvg`,
 `msMax`). A plugin can't add whole-world cost without it showing there.
 
-The repo ships one plugin, `plugins/lu`, for the X-Eve Living Universe fork. Its guide is that
+`plugins/player` adds steps for stock EveJS that the core has none for: `staff`, `call`, `gm`, `drones` and
+`probe`. `gridcheck primer plugins` has their format.
+
+`plugins/lu` is for the X-Eve Living Universe fork. Its guide is that
 tree's `docs/E2E-GRID-TESTING.md`. Besides `trigger` and `lu-rpc`, it has `lu-reload [<module>]`
 (MCP `lu_reload`): it reloads, in the running client, a client module the server delivers at login,
 with no new login. The bridge's `GET /client-module` reads the source from the delivery's own
